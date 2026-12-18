@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vocal Splitter</title>
+  <style>
+    body {
+      font: 1rem/1.45 system-ui, sans-serif;
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+    }
+    main { width: min(27rem, 90vw); padding: 1.5rem 0; }
+    h1 { margin: 0; font-size: 1.65rem; }
+    header, .file, #error, #step { text-align: center; }
+    header p { margin: .25rem 0 0; font-size: .9rem; }
+    .privacy { margin-top: .625rem; color: #465367; text-wrap: balance; }
+    .file {
+      margin: 1.25rem 0;
+      padding: 1rem;
+      background: #f3f7fc;
+      border: 1px dashed #98afca;
+      border-radius: .75rem;
+    }
+    .file.dragging { background: #e2efff; border-color: #155ab6; }
+    .file label { cursor: pointer; }
+    .file .row { margin-top: .75rem; justify-content: center; flex-wrap: wrap; }
+    input { field-sizing: content; max-width: 100%; }
+    section, .conversion { margin-top: 1.25rem; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    audio { width: 100%; display: block; margin-top: .4rem; }
+    progress { flex: 1; min-width: 0; }
+    #percent { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+    #step { display: block; min-height: 1.5em; font-size: .9rem; }
+    #format { max-width: 55%; }
+    #format-warning { font-size: .9rem; color: #784600; margin: .35rem 0; }
+    section .row { flex-wrap: wrap; row-gap: .4rem; }
+    .export { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+    .export output { font-size: .875rem; font-variant-numeric: tabular-nums; }
+    .export output.done {
+      color: #156535;
+      background: #e2f6e9;
+      padding: .1rem .45rem;
+      border-radius: .35rem;
+      font-size: .8rem;
+      font-weight: 600;
+    }
+    @media (min-width: 26rem) {
+      .export output:not(:empty, .done)::before { content: "Encoding "; }
+    }
+    @media (max-width: 22rem) {
+      section .row { font-size: .9rem; column-gap: .4rem; }
+      .export { gap: .3rem; }
+    }
+    #error { color: #ae1820; }
+    footer { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid #d6d9dd; font-size: .9rem; }
+    footer h2 { margin: 0; font-size: 1.1rem; }
+    footer p { margin: .5rem 0 0; text-wrap: pretty; }
+    footer a { color: #155ab6; text-underline-offset: .15em; white-space: nowrap; }
+    .credit { color: #555; font-size: .8rem; margin-top: .85rem; }
+  </style>
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Vocal Splitter</h1>
+      <p><label for="backend">Backend</label> <strong><output id="backend">Checking…</output></strong></p>
+      <p class="privacy">The machine learning model runs locally in your browser.
+        Your audio files never leave your device and are never stored on the server.</p>
+    </header>
+    <div class="file">
+      <label for="file">Select an audio file or drop it here.</label>
+      <div class="row">
+        <input id="file" type="file" accept="audio/*,.wav,.mp3,.flac,.aac,.ogg,.m4a,.opus">
+        <button id="example" type="button">Use example (11 s)</button>
+      </div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="original">
+      <strong>Original</strong>
+      <audio controls preload="metadata" aria-label="Original"></audio>
+    </section>
+
+    <div class="conversion row">
+      <button id="convert" disabled>Convert</button>
+      <button id="cancel" hidden>Cancel</button>
+      <progress max="100" value="0" aria-label="Conversion progress"></progress>
+      <output id="percent">0%</output>
+    </div>
+    <span id="step" role="status"></span>
+
+    <div class="row">
+      <label for="format">Download format</label>
+      <select id="format" disabled aria-describedby="format-warning"><option value="wav">WAV</option></select>
+    </div>
+    <p id="format-warning" role="status" hidden><strong>Warning</strong> <span></span> Only WAV downloads are available.</p>
+
+    <section id="accompaniment">
+      <div class="row">
+        <strong>Accompaniment</strong>
+        <div class="export">
+          <output aria-label="Accompaniment conversion progress"></output>
+          <button disabled aria-label="Download accompaniment">Download</button>
+        </div>
+      </div>
+      <audio controls controlslist="nodownload" preload="metadata" aria-label="Accompaniment"></audio>
+    </section>
+    <section id="vocals">
+      <div class="row">
+        <strong>Vocals</strong>
+        <div class="export">
+          <output aria-label="Vocal conversion progress"></output>
+          <button disabled aria-label="Download vocals">Download</button>
+        </div>
+      </div>
+      <audio controls controlslist="nodownload" preload="metadata" aria-label="Vocals"></audio>
+    </section>
+    <noscript>Enable JavaScript to use the audio splitter.</noscript>
+
+    <footer>
+      <h2>How it works</h2>
+      <p>Deezer’s <a href="https://github.com/deezer/spleeter" target="_blank" rel="noopener">Spleeter</a>
+        model analyzes short sections of your song to estimate how much of each frequency comes from the vocals.
+        Your browser uses those estimates to separate the vocals from the accompaniment.</p>
+      <p>The first time you click <strong>Convert</strong>, your browser loads the
+        <a href="https://onnx.ai/" target="_blank" rel="noopener">ONNX</a> model (<a href="2stems.onnx" download>2stems.onnx</a>, 75 MiB).
+        <a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web</a>
+        runs it on your GPU (WebGPU) or CPU (WASM).
+        Your audio stays on your device.</p>
+      <p class="credit">Example from <a href="https://ccmixter.org/files/stevieb357/34740" target="_blank" rel="noopener">Slow Motion Dream</a>
+        © 2011 Steven M Bryant feat. CSoul, Alex Beroza &amp; Robert Siekawitch
+        (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>).</p>
+    </footer>
+  </main>
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("backend").value = "Unavailable";
+      const notice = document.getElementById("error");
+      notice.hidden = false;
+      notice.textContent = "Run python3 -m http.server 8000 in the web folder and open http://localhost:8000/.";
+    }
+  </script>
+</body>
+</html>
